@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Vokabeltrainer</title>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@4/dist/tesseract.min.js"></script>
+
+<style>
+body{font-family:Arial;background:#f1f5f9;padding:15px}
+h1{text-align:center}
+.card{background:#fff;border-radius:16px;padding:15px;margin:15px 0;box-shadow:0 6px 18px rgba(0,0,0,.15)}
+input,button{width:100%;padding:12px;margin:6px 0;font-size:16px;border-radius:12px}
+button{background:#2563eb;color:#fff;border:none;font-weight:700}
+.choice{background:#0ea5e9}
+.big{font-size:26px;text-align:center;margin:10px 0}
+</style>
+</head>
+
+<body>
+
+<h1>📘 Vokabeltrainer</h1>
+
+<div class="card">
+<h3>➕ Vokabel hinzufügen</h3>
+<input id="de" placeholder="Deutsch">
+<input id="fo" placeholder="Fremdsprache">
+<button onclick="addVokabel()">Speichern</button>
+</div>
+
+<div class="card">
+<h3>📸 Vokabeln aus Bild</h3>
+<input type="file" id="img" accept="image/*">
+<button onclick="scanImage()">Bild scannen</button>
+<div id="ocrInfo"></div>
+</div>
+
+<div class="card">
+<h3>🎯 Quiz</h3>
+<button onclick="startQuiz()">Quiz starten</button>
+<div id="question" class="big"></div>
+<button onclick="speak(questionText,'de-DE')">🔊 Deutsch</button>
+<button onclick="speak(answerText,'en-US')">🔊 Fremdsprache</button>
+<div id="answers"></div>
+<div id="score"></div>
+</div>
+
+<div class="card">
+<h3>🎤 Sprich die Lösung</h3>
+<button onclick="listen()">Sprechen</button>
+<div id="speechResult"></div>
+</div>
+
+<script>
+let vokabeln = JSON.parse(localStorage.getItem("vokabeln")) || [];
+let index=0, points=0;
+let questionText="", answerText="";
+
+function save(){localStorage.setItem("vokabeln",JSON.stringify(vokabeln));}
+
+function addVokabel(){
+ if(de.value && fo.value){
+  vokabeln.push({d:de.value,f:fo.value});
+  save();
+  de.value="";fo.value="";
+  alert("Gespeichert ✔");
+ }
+}
+
+function scanImage(){
+ let file=img.files[0];
+ if(!file)return;
+ ocrInfo.innerText="Erkenne Text...";
+ Tesseract.recognize(file,'deu+eng').then(r=>{
+  r.data.text.split("\n").forEach(l=>{
+   let p=l.split(/[-:]/);
+   if(p.length>1)vokabeln.push({d:p[0].trim(),f:p[1].trim()});
+  });
+  save();
+  ocrInfo.innerText="Fertig ✔";
+ });
+}
+
+function startQuiz(){index=0;points=0;next();}
+
+function next(){
+ if(index>=vokabeln.length){
+  question.innerText="🏁 Fertig!";
+  answers.innerHTML="";
+  score.innerText="Score: "+points;
+  return;
+ }
+ let v=vokabeln[index];
+ questionText=v.d;
+ answerText=v.f;
+ question.innerText=questionText;
+
+ let opts=[v.f];
+ vokabeln.sort(()=>0.5-Math.random()).slice(0,3).forEach(x=>opts.push(x.f));
+ opts.sort(()=>0.5-Math.random());
+
+ answers.innerHTML="";
+ opts.forEach(o=>{
+  let b=document.createElement("button");
+  b.className="choice";
+  b.innerText=o;
+  b.onclick=()=>{
+   if(o===v.f)points++;
+   index++;next();
+  }
+  answers.appendChild(b);
+ });
+ score.innerText="Score: "+points;
+}
+
+function speak(text,lang){
+ let u=new SpeechSynthesisUtterance(text);
+ u.lang=lang;
+ speechSynthesis.speak(u);
+}
+
+function listen(){
+ if(!('webkitSpeechRecognition'in window)){
+  alert("Nicht unterstützt");return;
+ }
+ let r=new webkitSpeechRecognition();
+ r.lang="en-US";
+ r.start();
+ r.onresult=e=>{
+  let said=e.results[0][0].transcript;
+  speechResult.innerText="Du: "+said;
+  if(said.toLowerCase().includes(answerText.toLowerCase()))
+   speechResult.innerText+=" ✅";
+  else speechResult.innerText+=" ❌";
+ }
+}
+</script>
+
+</body>
+</html>
